@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>【完成版】日本・モンゴル 交流自治体マップ (分野別カラー)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+        #map {
+            width: 65%;
+            height: 100%;
+        }
+        #info-panel {
+            width: 35%;
+            height: 100%;
+            overflow-y: auto;
+            padding: 20px;
+            box-sizing: border-box;
+            background-color: #f8f9fa;
+            border-left: 1px solid #dee2e6;
+        }
+        #info-panel h2 { margin-top: 0; font-size: 1.5rem; color: #333; }
+        #info-panel h3 { font-size: 1.2rem; color: #555; border-bottom: 2px solid #6c757d; padding-bottom: 5px; margin-top: 20px; }
+        #info-panel p, #info-panel li { font-size: 0.95rem; line-height: 1.6; }
+        .initial-text { color: #888; text-align: center; padding-top: 50px; }
+        .activity-list { list-style: none; padding-left: 0; }
+        .activity-list li { background-color: #fff; border: 1px solid #ddd; padding: 10px; margin-bottom: 10px; border-radius: 5px; }
+        .field-badge { display: inline-block; padding: 3px 8px; border-radius: 12px; color: white; font-size: 0.85rem; margin-bottom: 5px; }
+        .contact-info { background-color: #e9ecef; padding: 10px; border-radius: 5px; margin-top: 15px; font-size: 0.9rem; }
+
+        /* --- ナンバー付きマーカー用のCSS --- */
+        .number-marker {
+            width: 32px;
+            height: 32px;
+            border-radius: 50% 50% 50% 0;
+            position: absolute;
+            transform: rotate(-45deg);
+            left: 50%;
+            top: 50%;
+            margin: -16px 0 0 -16px;
+            border: 2px solid #fff;
+            box-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+        .number-marker span {
+            position: absolute;
+            width: 32px;
+            height: 32px;
+            line-height: 32px;
+            text-align: center;
+            transform: rotate(45deg);
+            color: #fff;
+            font-size: 14px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div id="container">
+    <div id="map"></div>
+    <div id="info-panel">
+        <div id="info-content">
+            <h2>日本・モンゴル 交流自治体マップ</h2>
+            <p class="initial-text">地図上のマーカーをクリックすると、ここに詳細情報が表示されます。</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    const map = L.map('map').setView([42, 125], 3);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    
+    // ★★★ 変更点①：分野ごとの色分けを定義 ★★★
+    const fieldColors = {
+        "教育・青少年交流": "#dc3545", // red
+        "農業・技術協力": "#28a745", // green
+        "農業・環境": "#28a745", // green
+        "医療・福祉": "#007bff", // blue
+        "文化・スポーツ交流": "#fd7e14", // orange
+        "スポーツ": "#fd7e14", // orange
+        "歴史・文化交流": "#ffc107", // yellow
+        "経済・観光振興": "#6f42c1", // purple
+        "行政・技術協力": "#17a2b8", // cyan
+        "環境・技術協力": "#20c997", // teal
+        "その他": "#6c757d" // gray
+    };
+
+   const allData = [
+    {
+        id: 1, jp_city: "北海道滝川市", mn_city: "ウブルハンガイ県",
+        jp_lat: 43.56, jp_lon: 141.91, mn_lat: 45.75, mn_lon: 102.75,
+        relation: "交流協定 (2011年〜)", color: "#C9171E",
+        summary: "農業技術協力から青少年交流まで、幅広い分野で活発な交流を続けています。",
+        contact: "滝川国際交流協会 事務局<br>Email: tiea1@hotmail.co.jp<br>電話: 0125-74-8580",
+        activities: [
+            { field: "農業・技術協力", detail: "稲作栽培の技術移転、専門家派遣、研修員受入を実施。モンゴルの食糧事情改善に貢献。" },
+            { field: "教育・青少年交流", detail: "滝川高校とウブルハンガイ県メルゲド学校が提携(2022年)。ランドセルの寄付や国際交流員(JET)の受入も行う。" },
+            { field: "その他", detail: "消防車の譲渡なども行っています。" }
+        ]
+    },
+    {
+        id: 2, jp_city: "鳥取県", mn_city: "ドルノゴビ県",
+        jp_lat: 35.5, jp_lon: 134.23, mn_lat: 44.89, mn_lon: 110.14,
+        relation: "友好協定 (県レベル)", color: "#1E90FF",
+        summary: "医療、農業、環境、教育など多岐にわたる分野で、長年にわたり深い協力関係を築いています。",
+        contact: "鳥取県 地域づくり推進部<br>電話: 0857-26-7091",
+        activities: [
+            { field: "医療・福祉", detail: "鳥取県中央病院を中心に、2014年以降18人以上の医療研修員を受け入れ、地域の医療レベル向上に貢献。" },
+            { field: "農業・技術協力", detail: "JICA事業として堆肥化施設の技術支援や農業研修生を受け入れ、持続可能な農業を支援。" },
+            { field: "教育・青少年交流", detail: "日本語教室の開設支援や、青少年相互のホームステイ交流などを通じて、次世代の友好関係を育んでいます。" }
+        ]
+    },
+    {
+        id: 3, jp_city: "東京都", mn_city: "ウランバートル市",
+        jp_lat: 35.68, jp_lon: 139.77, mn_lat: 47.92, mn_lon: 106.87,
+        relation: "友好都市 (1990年〜)", color: "#32CD32",
+        summary: "両国の首都として、都市問題、環境、文化など幅広いテーマで協力関係にあります。",
+        contact: "東京都 政策企画局 外務部<br>電話: 03-5388-2207",
+        activities: [
+            { field: "行政・技術協力", detail: "職員の相互派遣や視察団の受け入れを通じ、大都市が抱える課題解決(大気汚染,廃棄物処理など)や文化振興で協力しています。" }
+        ]
+    },
+    {
+        id: 4, jp_city: "静岡県", mn_city: "ドルノゴビ県",
+        jp_lat: 34.97, jp_lon: 138.38, mn_lat: 44.89, mn_lon: 110.14,
+        relation: "<strong>友好協定</strong> (2011年〜)", color: "#FFD700",
+        summary: "県の地域外交の一環として、ドルノゴビ県およびセレンゲ県と友好関係を築いています。",
+        contact: "静岡県 スポーツ・文化観光部<br>電話: 054-221-3047",
+        activities: [
+            { field: "農業・環境", detail: "環境・農業分野での研修員受入や職員派遣を通じて、地域の課題解決を支援しています。" }
+        ]
+    },
+    {
+        id: 5, jp_city: "大阪府泉佐野市", mn_city: "トゥブ県",
+        jp_lat: 34.39, jp_lon: 135.31, mn_lat: 47.5, mn_lon: 106.5,
+        relation: "<strong>友好都市</strong>", color: "#8A2BE2",
+        summary: "国際空港を有する都市同士として、医療支援とスポーツ交流を二本柱に友好を育んでいます。",
+        contact: "泉佐野市役所 自治振興課<br>Email: jiti@city.izumisano.lg.jp",
+        activities: [
+            { field: "医療・福祉", detail: "市内の病院から不要となった医療機器やベッドを寄贈し、現地の医療環境改善に貢献。" },
+            { field: "スポーツ", detail: "東京オリンピック出場選手のホストタウンとして交流しました。" }
+        ]
+    },
+    {
+        id: 6, jp_city: "長野県佐久市", mn_city: "ウランバートル市スフバートル区",
+        jp_lat: 36.24, jp_lon: 138.47, mn_lat: 47.92, mn_lon: 106.91,
+        relation: "<strong>友好都市</strong> (2008年〜)", color: "#FF69B4",
+        summary: "「子ども親善大使」の相互交流事業を長年にわたり実施し、草の根の国際交流を推進しています。",
+        contact: "佐久市・モンゴル親善協会 (佐久市役所 市長公室)<br>電話: 0267-62-3041",
+        activities: [
+            { field: "教育・青少年交流", detail: "2008年から続く「子ども親善大使交流事業」や中学生の海外研修を通じて、次世代の国際感覚を養っています。" },
+            { field: "その他", detail: "2006年のモンゴル建国800周年には熱気球とパイロットを派遣しました。" }
+        ]
+    },
+    {
+        id: 7, jp_city: "長崎県松浦市", mn_city: "ウブルハンガイ県ホジルト",
+        jp_lat: 33.34, jp_lon: 129.7, mn_lat: 47.32, mn_lon: 102.78,
+        relation: "<strong>姉妹都市</strong> (1991年〜/2024年交流再開)", color: "#00BFFF",
+        summary: "元寇の歴史的な繋がりを背景に始まった交流。一時中断を経て、2024年から再び交流が再開されました。",
+        contact: "松浦市役所 政策企画課<br>電話: 0956-72-1111",
+        activities: [
+            { field: "歴史・文化交流", detail: "元寇の終焉の地「鷹島」がある歴史的背景から姉妹都市提携が結ばれました。一時交流が中断していましたが、2024年に市長が現地を訪問し、交流が正式に再開されました。" }
+        ]
+    },
+    {
+        id: 8, jp_city: "宮崎県都農町", mn_city: "トゥブ県",
+        jp_lat: 32.26, jp_lon: 131.57, mn_lat: 47.5, mn_lon: 106.5,
+        relation: "姉妹都市 (1992年〜)", color: "#F0E68C",
+        summary: "30年以上にわたる長い交流の歴史を持ち、特に青少年育成に力を入れています。",
+        contact: "都農町役場 まちづくり課<br>電話: 0983-25-5712",
+        activities: [
+            { field: "教育・青少年交流", detail: "中高生のホームステイなどの青少年交流事業を長年にわたり実施しています。" }
+        ]
+    },
+    {
+        id: 9, jp_city: "兵庫県豊岡市", mn_city: "バヤンホンゴル県ボグド・ソム",
+        jp_lat: 35.54, jp_lon: 134.82, mn_lat: 46.13, mn_lon: 100.68,
+        relation: "<strong>友好都市</strong> (1994年〜)", color: "#D2691E",
+        summary: "「日本・モンゴル民族博物館」を核として、文化理解を深めるユニークな交流を行っています。",
+        contact: "豊岡市 日本・モンゴル民族博物館<br>電話: 0796-56-1000",
+        activities: [
+            { field: "歴史・文化交流", detail: "市内にある「日本・モンゴル民族博物館」の運営を通じて、両国の文化や歴史に関する学術的・文化的な交流を推進しています。" }
+        ]
+    },
+    {
+        id: 10, jp_city: "東京都板橋区", mn_city: "モンゴル国教育科学省",
+        jp_lat: 35.76, jp_lon: 139.68, mn_lat: 47.92, mn_lon: 106.91,
+        relation: "文化・教育交流協定 (1996年〜)", color: "#7FFF00",
+        summary: "大学生への奨学金制度や文化イベント開催など、教育と文化の両面で支援・交流を行っています。",
+        contact: "板橋区文化・国際交流財団<br>電話: 03-3579-3130<br>Email: ita-kokusai@city.itabashi.tokyo.jp",
+        activities: [
+            { field: "教育・青少年交流", detail: "モンゴルからの留学生に対する奨学金制度を設けています。" },
+            { field: "文化交流", detail: "区内でモンゴルフェアを開催したり、馬頭琴の演奏会を企画したりと、文化を通じた交流が盛んです。" },
+            { field: "その他", detail: "放置自転車を整備し、モンゴルへ寄贈する活動も行っています。" }
+        ]
+    },
+    {
+        id: 11, jp_city: "宮崎県都城市", mn_city: "ウランバートル市",
+        jp_lat: 31.72, jp_lon: 131.06, mn_lat: 47.92, mn_lon: 106.87,
+        relation: "<strong>友好交流都市</strong> (1999年〜)", color: "#DC143C",
+        summary: "高専間の学術交流から始まり、現在は食文化やメディアを通じた多様な交流に発展しています。",
+        contact: "都城市役所 国際化推進室<br>電話: 0986-23-2295",
+        activities: [
+            { field: "教育・技術協力", detail: "都城工業高等専門学校とモンゴル国立科学技術大学の学術交流協定が交流の始まりです。" },
+            { field: "経済・文化交流", detail: "都城産宮崎牛の宣伝や、ケーブルテレビ番組「モンゴルは今」の放送など、ユニークな活動を展開しています。" }
+        ]
+    },
+    {
+        id: 12, jp_city: "静岡県伊豆の国市", mn_city: "ウランバートル市ソンギノハイルハン区",
+        jp_lat: 35.03, jp_lon: 138.93, mn_lat: 47.9, mn_lon: 106.75,
+        relation: "<strong>姉妹都市覚書</strong> (2015年〜)", color: "#00FFFF",
+        summary: "スポーツ（柔道）をきっかけに始まった交流は、技術研修や中学生の相互訪問など、多岐にわたっています。",
+        contact: "伊豆の国市役所 協働まちづくり課<br>電話: 055-948-1412",
+        activities: [
+            { field: "スポーツ", detail: "東京オリンピックの柔道チームホストタウンとなったことが交流の大きなきっかけです。" },
+            { field: "教育・技術協力", detail: "ドルノゴビ県の技術研修員を受け入れ、観光振興や環境保全のノウハウを共有。中学生の海外研修も実施。" },
+            { field: "その他", detail: "救急車の寄贈なども行っています。" }
+        ]
+    },
+    {
+        id: 13, jp_city: "静岡県島田市", mn_city: "ウランバートル市バヤンゴル区",
+        jp_lat: 34.83, jp_lon: 138.17, mn_lat: 47.91, mn_lon: 106.88,
+        relation: "友好都市", color: "#FF8C00",
+        summary: "スポーツ選手の受入から、文化交流や観光資源の共同開発まで、ユニークな交流を行っています。",
+        contact: "島田市役所 文化振興課<br>電話: 0547-36-7390",
+        activities: [
+            { field: "スポーツ", detail: "東京オリンピックのボクシング選手団の事前合宿を受け入れました。" },
+            { field: "文化・観光", detail: "馬頭琴コンサートの開催や、両都市をテーマにしたご当地マンホール蓋を作成し、観光資源として活用しています。" }
+        ]
+    },
+    {
+        id: 14, jp_city: "静岡県焼津市", mn_city: "ウランバートル市チンゲルテイ区",
+        jp_lat: 34.86, jp_lon: 138.32, mn_lat: 47.92, mn_lon: 106.9,
+        relation: "<strong>友好都市</strong> (2024年〜)", color: "#9932CC",
+        summary: "スポーツ・文化交流に関する覚書から始まり、2024年に正式に友好都市提携を締結しました。",
+        contact: "焼津市役所 文化・交流課<br>Email: bunka@city.yaizu.lg.jp",
+        activities: [
+            { field: "スポーツ・文化交流", detail: "東京オリンピックのホストタウンとしての交流をきっかけに、モンゴル祭りや文化体験イベントを開催し、市民レベルの交流を深めています。" }
+        ]
+    },
+    {
+        id: 15, jp_city: "新潟県弥彦村", mn_city: "トゥブ県エルデネ郡",
+        jp_lat: 37.7, jp_lon: 138.83, mn_lat: 47.7, mn_lon: 107.2,
+        relation: "<strong>友好都市協定</strong> (2016年〜)", color: "#8FBC8F",
+        summary: "モンゴル出身力士との交流から始まり、青少年交流へと発展しました。",
+        contact: "弥彦モンゴル友好協会",
+        activities: [
+            { field: "スポーツ・文化交流", detail: "2015年からモンゴル出身力士との交流が始まり、友好の礎を築きました。" },
+            { field: "教育・青少年交流", detail: "トゥブ県エルデネ郡との間で、青少年がお互いの国を訪問し、文化を学ぶ交流事業を行っています。" }
+        ]
+    },
+    {
+        id: 16, jp_city: "愛媛県西予市", mn_city: "ドンドゴビ県",
+        jp_lat: 33.39, jp_lon: 132.51, mn_lat: 45.76, mn_lon: 106.27,
+        relation: "友好関係構築に関する覚書 (2019年〜)", color: "#4682B4",
+        summary: "モンゴル国際交流員の配置をきっかけに、医療分野での協力関係を深めています。",
+        contact: "西予市役所 経済振興課",
+        activities: [
+            { field: "医療・福祉", detail: "モンゴル国立医科大学とのMOU(了解覚書)を2020年に締結し、医療分野での協力を行っています。" }
+        ]
+    },
+    {
+        id: 17, jp_city: "徳島県", mn_city: "ヘンティー県",
+        jp_lat: 34.07, jp_lon: 134.55, mn_lat: 47.8, mn_lon: 110.6,
+        relation: "友好交流協定 (2016年〜)", color: "#DDA0DD",
+        summary: "医療と文化の両面で、大学や国際交流協会が中心となり活発な交流を行っています。",
+        contact: "徳島モンゴル医療国際交流協会",
+        activities: [
+            { field: "医療・福祉", detail: "徳島大学には多数のモンゴル人医師が留学しており、医療分野での国際協力の拠点となっています。" },
+            { field: "文化交流", detail: "徳島のよさこいや阿波踊りと、モンゴルの伝統舞踊との文化交流も行われています。" }
+        ]
+    },
+    {
+        id: 18, jp_city: "大分県九重町", mn_city: "アルハンガイ県ツェンヘル・ソム",
+        jp_lat: 33.17, jp_lon: 131.2, mn_lat: 47.45, mn_lon: 101.7,
+        relation: "温泉の町交流 (2023年〜)", color: "#20c997",
+        summary: "共に温泉地であるという共通点から、観光や文化における交流が始まりました。",
+        contact: null,
+        activities: [
+            { field: "観光・文化交流", detail: "温泉という共通の地域資源を活かした観光振興や文化交流を行っています。" }
+        ]
+    },
+    {
+        id: 19, jp_city: "鳥取県日南町", mn_city: "トゥブ県ゾーンモド市",
+        jp_lat: 35.07, jp_lon: 133.15, mn_lat: 47.33, mn_lon: 106.94,
+        relation: "友好交流覚書 (2018年〜)", color: "#6610f2",
+        summary: "鳥取県の県レベルでの交流に加え、町としてより密接な青少年交流やホームステイを行っています。",
+        contact: "日南町役場<br>電話: 0859-82-1115",
+        activities: [
+            { field: "教育・青少年交流", detail: "青少年のお互いの訪問やホームステイを通じて、次世代の国際交流を推進しています。" }
+        ]
+    },
+    {
+        id: 20, jp_city: "北海道新冠町", mn_city: "ウランバートル市ナライハ区",
+        jp_lat: 42.4, jp_lon: 142.33, mn_lat: 47.78, mn_lon: 107.3,
+        relation: "友好都市", color: "#e83e8c",
+        summary: "レスリングを通じたスポーツ交流が盛んです。",
+        contact: null,
+        activities: [
+            { field: "スポーツ", detail: "レスリングの強豪である両都市間で、選手の派遣や合同練習などのスポーツ交流を行っています。" }
+        ]
+    },
+    {
+        id: 21, jp_city: "長野県上田市 (旧丸子町)", mn_city: "ウブルハンガイ県ホジルト",
+        jp_lat: 36.4, jp_lon: 138.25, mn_lat: 47.32, mn_lon: 102.78,
+        relation: "姉妹都市", color: "#fd7e14",
+        summary: "旧丸子町時代から続く、歴史ある姉妹都市関係です。",
+        contact: null,
+        activities: [
+            { field: "教育・青少年交流", detail: "長年にわたり、学生の相互訪問などの教育・青少年交流が行われています。" }
+        ]
+    },
+    {
+        id: 22, jp_city: "神奈川県鎌倉市", mn_city: "ウブルハンガイ県ハラホリン",
+        jp_lat: 35.35, jp_lon: 139.55, mn_lat: 47.2, mn_lon: 102.82,
+        relation: "友好協力関係", color: "#007bff",
+        summary: "歴史的な繋がりをテーマとした文化交流を行っています。",
+        contact: null,
+        activities: [
+            { field: "歴史・文化交流", detail: "両都市の歴史的な背景に基づき、文化遺産の保護や学術交流などで協力しています。" }
+        ]
+    },
+    {
+        id: 23, jp_city: "和歌山県", mn_city: "ホブド県",
+        jp_lat: 34.23, jp_lon: 135.17, mn_lat: 48.0, mn_lon: 91.64,
+        relation: "友好協定", color: "#6c757d",
+        summary: "県レベルでの友好関係を築いています。",
+        contact: null,
+        activities: [
+            { field: "その他", detail: "具体的な活動内容は調査中ですが、県レベルでの公式な友好関係にあります。" }
+        ]
+    },
+    {
+        id: 24, jp_city: "福岡県", mn_city: "ドルノド県",
+        jp_lat: 33.6, jp_lon: 130.4, mn_lat: 48.07, mn_lon: 114.5,
+        relation: "友好協定", color: "#343a40",
+        summary: "県レベルでの友好関係を築いています。",
+        contact: null,
+        activities: [
+            { field: "その他", detail: "具体的な活動内容は調査中ですが、県レベルでの公式な友好関係にあります。" }
+        ]
+    },
+    {
+        id: 25, jp_city: "新潟県十日町市", mn_city: "オルホン県",
+        jp_lat: 37.13, jp_lon: 138.76, mn_lat: 49.03, mn_lon: 104.28,
+        relation: "友好都市 (2018年〜)", color: "#17a2b8",
+        summary: "スポーツや文化を通じた交流が行われています。",
+        contact: null,
+        activities: [
+            { field: "スポーツ・文化交流", detail: "オリンピック・パラリンピックのホストタウンをきっかけに、スポーツや文化面での交流が始まりました。" }
+        ]
+    },
+    {
+        id: 26, jp_city: "福岡県北九州市", mn_city: "オルホン県",
+        jp_lat: 33.88, jp_lon: 130.88, mn_lat: 49.03, mn_lon: 104.28,
+        relation: "友好協定", color: "#28a745",
+        summary: "環境技術や産業分野での協力が期待されています。",
+        contact: null,
+        activities: [
+            { field: "環境・技術協力", detail: "北九州市が持つ環境技術や産業ノウハウを活かした協力関係を築いています。" }
+        ]
+    },
+    {
+        id: 27, jp_city: "青森県今別町", mn_city: "モンゴルフェンシング協会",
+        jp_lat: 41.15, jp_lon: 140.5, mn_lat: 47.92, mn_lon: 106.91,
+        relation: "ホストタウン", color: "#6f42c1",
+        summary: "東京オリンピックのホストタウンとして、モンゴルのフェンシングチームを支援しました。",
+        contact: null,
+        activities: [
+            { field: "スポーツ", detail: "東京オリンピックの際に、モンゴルフェンシング協会と協定を結び、強化合宿の受け入れなどを行いました。" }
+        ]
+    },
+    {
+        id: 28, jp_city: "茨城県 (行方市, 桜川市, 城里町)", mn_city: "モンゴル柔道連盟",
+        jp_lat: 36.05, jp_lon: 140.45, mn_lat: 47.92, mn_lon: 106.91,
+        relation: "ホストタウン", color: "#00008B",
+        summary: "東京オリンピックのホストタウンとして、3つの市町が連携して柔道チームを支援しました。",
+        contact: null,
+        activities: [
+            { field: "スポーツ", detail: "行方市、桜川市、城里町が合同で、東京オリンピックの柔道チームのホストタウンとなり、柔道着の寄贈などを行いました。" }
+        ]
+    },
+    {
+        id: 29, jp_city: "北海道東川町", mn_city: "ウランバートル市ナライハ区",
+        jp_lat: 43.7, jp_lon: 142.5, mn_lat: 47.78, mn_lon: 107.3,
+        relation: "友好交流協定", color: "#FF1493",
+        summary: "写真文化や日本語教育を核としたユニークな国際交流を推進しています。",
+        contact: null,
+        activities: [
+            { field: "教育・文化交流", detail: "「写真甲子園」への参加や、日本語教育などを通じた青少年交流が活発です。" }
+        ]
+    },
+    {
+        id: 30, jp_city: "秋田県大潟村", mn_city: "ダルハン・オール県",
+        jp_lat: 40.0, jp_lon: 140.0, mn_lat: 49.46, mn_lon: 105.95,
+        relation: "友好都市", color: "#3CB371",
+        summary: "近代的な農業技術の共有を通じて、友好関係を築いています。",
+        contact: null,
+        activities: [
+            { field: "農業・技術協力", detail: "日本有数の穀倉地帯である大潟村の農業技術を共有し、ダルハン・オール県の農業発展に協力しています。" }
+        ]
+    },
+    {
+        id: 31, jp_city: "新潟県", mn_city: "フブスグル県",
+        jp_lat: 37.9, jp_lon: 139.02, mn_lat: 49.63, mn_lon: 100.16,
+        relation: "友好交流覚書 (2015年〜)", color: "#BA55D3",
+        summary: "県レベルでの青少年交流を中心とした友好関係を築いています。",
+        contact: null,
+        activities: [
+            { field: "教育・青少年交流", detail: "フブスグル県の高校生代表団が新潟県を訪問するなど、青少年がお互いの文化を学ぶ機会を創出しています。" }
+        ]
+    }
+];
+
+    const infoContent = document.getElementById('info-content');
+
+    allData.forEach(data => {
+        const jpTooltip = `${data.id}. ${data.jp_city}`;
+        const mnTooltip = `${data.id}. ${data.mn_city}`;
+
+        // ★★★ 変更点②：新しい色決定ロジック ★★★
+        let markerColor;
+        if (data.activities.length > 1) {
+            // 活動分野が複数ある場合は黒
+            markerColor = "#6c757d"; 
+        } else if (data.activities.length === 1) {
+            // 活動分野が1つの場合は、その分野の色
+            const field = data.activities[0].field;
+            markerColor = fieldColors[field] || "#6c757d"; // 不明な分野はグレー
+        } else {
+            // 活動分野が空の場合はグレー
+            markerColor = "#6c757d";
+        }
+        
+        const numberIcon = L.divIcon({
+            html: `<div class="number-marker" style="background-color: ${markerColor};"><span>${data.id}</span></div>`,
+            className: '',
+            iconSize: [32, 32],
+            iconAnchor: [16, 32]
+        });
+        
+        const jpMarker = L.marker([data.jp_lat, data.jp_lon], {icon: numberIcon}).addTo(map).bindTooltip(jpTooltip);
+        const mnMarker = L.marker([data.mn_lat, data.mn_lon], {icon: numberIcon}).addTo(map).bindTooltip(mnTooltip);
+
+        const clickFunction = () => {
+            let activitiesHTML = '<ul class="activity-list">';
+            data.activities.forEach(act => {
+                const badgeColor = fieldColors[act.field] || "#6c757d";
+                activitiesHTML += `
+                    <li>
+                        <span class="field-badge" style="background-color:${badgeColor};">${act.field}</span>
+                        <p>${act.detail}</p>
+                    </li>
+                `;
+            });
+            activitiesHTML += '</ul>';
+
+            let contactHTML = '';
+            if (data.contact) {
+                contactHTML = `<div class="contact-info"><strong>連絡先:</strong><br>${data.contact}</div>`;
+            }
+
+            infoContent.innerHTML = `
+                <h2>${data.id}. ${data.jp_city} ⇔ ${data.mn_city}</h2>
+                <p><strong>関係:</strong> ${data.relation}</p>
+                <p><em>${data.summary}</em></p>
+                <h3>主な活動分野</h3>
+                ${activitiesHTML}
+                ${contactHTML}
+            `;
+        };
+
+        jpMarker.on('click', clickFunction);
+        mnMarker.on('click', clickFunction);
+    });
+</script>
+</body>
+</html>
